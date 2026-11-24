@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gboard Emoji Shortcodes</string>
+    <string name="description">Slack-style :emoji: search for Gboard. Type :sm to get emoji matches, or :smile: to replace it.</string>
+</resources>

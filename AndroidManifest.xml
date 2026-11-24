@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.trydent.emojishortcodes"
+    android:versionCode="5"
+    android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36" />
+    <!-- Modern Xposed API: name = label, description = description; config lives in META-INF/xposed/. -->
+    <application android:label="@string/app_name" android:description="@string/description" android:hasCode="true" />
+</manifest>

@@ -1,0 +1,59 @@
+# Gboard Emoji Shortcodes
+
+An LSPosed module that adds Slack-style `:emoji:` search to Gboard. Type `:sm` and a row of matching emoji (😄 `:smile:`, 😃 `:smiley:`, …) appears just above the keyboard. Tap one to replace what you typed. Typing a complete shortcode like `:tada:` swaps in 🎉 automatically.
+
+It works in any app where you type with Gboard, with the keyboard docked, floating or one-handed.
+
+## Requirements
+
+- Android 12 or newer, rooted
+- LSPosed with the modern Xposed API **102** (tested on LSPosed 2.2.1)
+- Gboard (`com.google.android.inputmethod.latin`; tested on 18.6)
+
+## Install
+
+1. Download `gboard-emoji-shortcodes-v1.0.apk` from [Releases](../../releases) and install it.
+2. In LSPosed Manager, enable **Gboard Emoji Shortcodes**. Its scope is fixed to Gboard.
+3. Force-stop Gboard (Settings → Apps → Gboard → Force stop), or reboot. The keyboard reloads the next time you tap a text field.
+
+## Using it
+
+Type `:` followed by at least 2 letters, at the start of the text or after a space or an opening bracket. Matches are ranked like this:
+
+| Rank | Kind of match | Example |
+|---|---|---|
+| 1 | Exact name | `:joy` → 😂 |
+| 2 | Name starts with what you typed | `:thumb` → 👍 `:thumbsup:` |
+| 3 | A later word starts with it | `:rolling` → 🙄 `:face_with_rolling_eyes:` (after 🤣) |
+| 4 | Starts of several words, in order | `:rolleye` → 🙄 `:face_with_rolling_eyes:` |
+| 5 | Starts of several words, any order | `:eyeroll` → 🙄 `:face_with_rolling_eyes:` |
+| 6 | Anywhere in the name (3+ letters) | `:ile` → 😄 `:smile:` |
+
+Within each rank, emoji you pick more often come first, then common ones. Names are the 1,980 shortcodes Slack uses (from [emoji-data](https://github.com/iamcal/emoji-data)), limited to emoji that Android's Noto Color Emoji font can draw.
+
+Password fields and number or phone fields are skipped.
+
+## How it works
+
+The module hooks only the standard Android keyboard callbacks (`onUpdateSelection`, `onComputeInsets`, `onStartInputView`, …) on Gboard's `com.android.inputmethod.latin.LatinIME` service, never Gboard's obfuscated internals, so Gboard updates shouldn't break it. After each cursor move it reads the text just before the cursor, and shows its own suggestion strip in a small popup above the keyboard. The strip is positioned from the keyboard's insets: the touchable region when floating, the content top when docked.
+
+It requests no permissions and has no network access. Usage counts (for ranking) stay on the device, in Gboard's own storage.
+
+## Building
+
+No Gradle. `build.sh` uses a JDK (17+), `aapt`, `zipalign`, `apksigner`, and two files from the Android SDK:
+
+```sh
+ANDROID_JAR=/path/to/platforms/android-36/android.jar \
+AAPT_JAR=/path/to/platforms/android-30/android.jar \
+D8_JAR=/path/to/build-tools/36.0.0/lib/d8.jar \
+./build.sh        # -> build/gboard-emoji-shortcodes.apk
+```
+
+`AAPT_JAR` is only for linking the manifest: older `aapt` builds (such as Debian's) can't read newer platform resource tables. Defaults are under `/opt/android-sdk`. A signing key is generated at `~/.android/emojishortcodes.jks` on first build (override with `KEYSTORE=`).
+
+To refresh the emoji list, download emoji-data's `emoji.json` to `data/` and run `python3 tools/gen_emoji.py`.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
