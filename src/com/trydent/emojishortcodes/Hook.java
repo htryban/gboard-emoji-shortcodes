@@ -5,7 +5,10 @@ import android.util.Log;
 import android.view.inputmethod.EditorInfo;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import io.github.libxposed.api.XposedInterface;
@@ -14,11 +17,16 @@ import io.github.libxposed.api.XposedModule;
 /**
  * LSPosed entry point (modern libxposed API 102). Hooks only public InputMethodService
  * callbacks on Gboard's service class (com.android.inputmethod.latin.LatinIME, declared in
- * its manifest), so nothing depends on Gboard's obfuscated internals.
+ * its manifest), so nothing depends on Gboard's obfuscated internals. Gboard forks that keep
+ * that class under another package name (e.g. Morphe-patched builds) work the same way.
  */
 public class Hook extends XposedModule {
     static final String TAG = "EmojiShortcodes";
     static final String GBOARD = "com.google.android.inputmethod.latin";
+    /** Packages in the default scope; any other scoped package with LatinIME also works. */
+    static final Set<String> KNOWN = new HashSet<>(Arrays.asList(
+            GBOARD,
+            "app.morphe.android.inputmethod.latin"));  // Gboard Rambler (Morphe-patched)
     static final String IME_CLASS = "com.android.inputmethod.latin.LatinIME";
 
     static volatile Hook instance;
@@ -36,12 +44,14 @@ public class Hook extends XposedModule {
 
     @Override
     public void onPackageReady(PackageReadyParam param) {
-        if (!GBOARD.equals(param.getPackageName()) || !GBOARD.equals(processName)) return;
+        String pkg = param.getPackageName();
+        // Only the keyboard's main process (named after the package) runs the IME service.
+        if (!param.isFirstPackage() || !pkg.equals(processName)) return;
         Class<?> ime;
         try {
             ime = Class.forName(IME_CLASS, false, param.getClassLoader());
         } catch (ClassNotFoundException e) {
-            log("LatinIME not found; Gboard changed its service class?");
+            if (KNOWN.contains(pkg)) log("LatinIME not found in " + pkg + "; service class changed?");
             return;
         }
 
@@ -71,7 +81,7 @@ public class Hook extends XposedModule {
         hook(ime, "onFinishInputView", hide, boolean.class);
         hook(ime, "onWindowHidden", hide);
         hook(ime, "onDestroy", hide);
-        log("hooked " + IME_CLASS + " via " + getFrameworkName() + " " + getFrameworkVersion()
+        log("hooked " + pkg + "/" + IME_CLASS + " via " + getFrameworkName() + " " + getFrameworkVersion()
                 + " (API " + getApiVersion() + ")");
     }
 

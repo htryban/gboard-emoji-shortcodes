@@ -1,6 +1,6 @@
 # Gboard Emoji Shortcodes
 
-An LSPosed module that adds Slack-style `:emoji:` search to Gboard. Type `:sm` and a row of matching emoji (😄 `:smile:`, 😃 `:smiley:`, …) appears just above the keyboard. Tap one to replace what you typed. Typing a complete shortcode like `:tada:` swaps in 🎉 automatically.
+An LSPosed module that adds Slack-style `:emoji:` search to Gboard and Gboard forks such as Gboard Rambler. Type `:sm` and a row of matching emoji (😄 `:smile:`, 😃 `:smiley:`, …) appears just above the keyboard. Tap one to replace what you typed. Typing a complete shortcode like `:tada:` swaps in 🎉 automatically.
 
 It works in any app where you type with Gboard, with the keyboard docked, floating or one-handed.
 
@@ -8,13 +8,15 @@ It works in any app where you type with Gboard, with the keyboard docked, floati
 
 - Android 12 or newer, rooted
 - LSPosed with the modern Xposed API **102** (tested on LSPosed 2.2.1)
-- Gboard (`com.google.android.inputmethod.latin`; tested on 18.6)
+- Gboard (`com.google.android.inputmethod.latin`; tested on 18.6), or a Gboard fork that keeps its `com.android.inputmethod.latin.LatinIME` service, such as Gboard Rambler (`app.morphe.android.inputmethod.latin`; tested on 18.8 beta)
 
 ## Install
 
-1. Download `gboard-emoji-shortcodes-v1.0.apk` from [Releases](../../releases) and install it.
-2. In LSPosed Manager, enable **Gboard Emoji Shortcodes**. Its scope is fixed to Gboard.
-3. Force-stop Gboard (Settings → Apps → Gboard → Force stop), or reboot. The keyboard reloads the next time you tap a text field.
+1. Download `gboard-emoji-shortcodes-v1.1.apk` from [Releases](../../releases) and install it.
+2. In LSPosed Manager, enable **Gboard Emoji Shortcodes** and tick each keyboard you use in its scope. Gboard and Gboard Rambler are suggested by default; another fork can be added if it uses the same service class.
+3. Force-stop the keyboard (Settings → Apps → Gboard → Force stop), or reboot. It reloads the next time you tap a text field.
+
+Upgrading from v1.0: install over it, then tick Gboard Rambler in the module's scope if you use it. v1.0 locked the scope to Gboard, so the new entry isn't added for you.
 
 ## Using it
 
@@ -35,7 +37,7 @@ Password fields and number or phone fields are skipped.
 
 ## How it works
 
-The module hooks only the standard Android keyboard callbacks (`onUpdateSelection`, `onComputeInsets`, `onStartInputView`, …) on Gboard's `com.android.inputmethod.latin.LatinIME` service, never Gboard's obfuscated internals, so Gboard updates shouldn't break it. After each cursor move it reads the text just before the cursor, and shows its own suggestion strip in a small popup above the keyboard. The strip is positioned from the keyboard's insets: the touchable region when floating, the content top when docked.
+The module hooks only the standard Android keyboard callbacks (`onUpdateSelection`, `onComputeInsets`, `onStartInputView`, …) on Gboard's `com.android.inputmethod.latin.LatinIME` service, never Gboard's obfuscated internals, so Gboard updates shouldn't break it. Forks that keep that class under a different package name work the same way. After each cursor move it reads the text just before the cursor, and shows its own suggestion strip in a small popup above the keyboard. The strip is positioned from the keyboard's insets: the touchable region when floating, the content top when docked.
 
 It requests no permissions and has no network access. Usage counts (for ranking) stay on the device, in Gboard's own storage.
 
