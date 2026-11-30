@@ -1,6 +1,6 @@
 # Gboard Emoji Shortcodes
 
-An LSPosed module that adds Slack-style `:emoji:` search to Gboard and Gboard forks such as Gboard Rambler. Type `:sm` and a row of matching emoji (😄 `:smile:`, 😃 `:smiley:`, …) appears just above the keyboard. Tap one to replace what you typed. Typing a complete shortcode like `:tada:` swaps in 🎉 automatically.
+An LSPosed module that adds Slack-style `:emoji:` search to Gboard and Gboard forks such as Gboard Rambler. Type `:sm` and a row of matching emoji (😄 `:smile:`, 😃 `:smiley:`, …) appears just above the keyboard. Tap one, or press Enter to take the first, and it replaces what you typed, followed by a space. Typing a complete shortcode like `:tada:` swaps in 🎉 automatically.
 
 It works in any app where you type with Gboard, with the keyboard docked, floating or one-handed.
 
@@ -12,11 +12,11 @@ It works in any app where you type with Gboard, with the keyboard docked, floati
 
 ## Install
 
-1. Download `gboard-emoji-shortcodes-v1.1.apk` from [Releases](../../releases) and install it.
+1. Download `gboard-emoji-shortcodes-v1.2.apk` from [Releases](../../releases) and install it.
 2. In LSPosed Manager, enable **Gboard Emoji Shortcodes** and tick each keyboard you use in its scope. Gboard and Gboard Rambler are suggested by default; another fork can be added if it uses the same service class.
 3. Force-stop the keyboard (Settings → Apps → Gboard → Force stop), or reboot. It reloads the next time you tap a text field.
 
-Upgrading from v1.0: install over it, then tick Gboard Rambler in the module's scope if you use it. v1.0 locked the scope to Gboard, so the new entry isn't added for you.
+Upgrading from v1.0: install the new version over it, then tick Gboard Rambler in the module's scope if you use it. v1.0 locked the scope to Gboard, so the new entry isn't added for you.
 
 ## Using it
 
@@ -33,11 +33,15 @@ Type `:` followed by at least 2 letters, at the start of the text or after a spa
 
 Within each rank, emoji you pick more often come first, then common ones. Names are the 1,980 shortcodes Slack uses (from [emoji-data](https://github.com/iamcal/emoji-data)), limited to emoji that Android's Noto Color Emoji font can draw.
 
-Password fields and number or phone fields are skipped.
+Tap a suggestion, or press Enter for the first one. A space is added after the emoji unless one already follows it. A shortcode you close yourself (`:tada:`) is replaced without adding a space.
+
+Password fields, number and phone fields, and terminal apps are skipped.
 
 ## How it works
 
 The module hooks only the standard Android keyboard callbacks (`onUpdateSelection`, `onComputeInsets`, `onStartInputView`, …) on Gboard's `com.android.inputmethod.latin.LatinIME` service, never Gboard's obfuscated internals, so Gboard updates shouldn't break it. Forks that keep that class under a different package name work the same way. After each cursor move it reads the text just before the cursor, and shows its own suggestion strip in a small popup above the keyboard. The strip is positioned from the keyboard's insets: the touchable region when floating, the content top when docked.
+
+To let Enter pick the first suggestion, it also hooks the keyboard's connection to the app you're typing in (`RemoteInputConnection`, inside the keyboard's process only). While the strip is showing, an Enter sent as a newline, a key press or an editor action (Search, Send, Go) is held back and the emoji is inserted instead. With the strip hidden, Enter is passed through untouched.
 
 It requests no permissions and has no network access. Usage counts (for ranking) stay on the device, in Gboard's own storage.
 

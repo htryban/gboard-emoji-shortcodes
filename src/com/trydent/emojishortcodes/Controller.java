@@ -45,6 +45,8 @@ final class Controller {
     private final android.graphics.Rect kb = new android.graphics.Rect();
     private final android.graphics.Rect lastLogged = new android.graphics.Rect();
     private String shownQuery;
+    /** First suggestion while the strip is up: what Enter picks. Read from the InputConnection hook. */
+    private volatile EmojiIndex.Entry enterPick;
     private boolean dark;
 
     Controller(InputMethodService ims) {
@@ -58,7 +60,25 @@ final class Controller {
         } catch (Throwable t) {
             Hook.log("usage prefs", t);
         }
+        Hook.hookInputConnection(ims.getCurrentInputConnection());
         scheduleCheck();
+    }
+
+    /**
+     * The keyboard is sending Enter (newline, key event or editor action). If the strip is up,
+     * swallow it and insert the first suggestion instead. May be called off the main thread, and
+     * mid-way through Gboard's own key handling, so the edit is posted to run after it.
+     */
+    boolean onEnter(final String via) {
+        final EmojiIndex.Entry e = enterPick;
+        if (e == null) return false;
+        enterPick = null;
+        main.post(() -> {
+            hide();
+            InputConnection ic = ims.getCurrentInputConnection();
+            if (ic != null && commit(ic, e, true)) Hook.log("enter (" + via + ") -> :" + e.name + ":");
+        });
+        return true;
     }
 
     void onSelectionChanged(int selStart, int selEnd) {
@@ -121,7 +141,7 @@ final class Controller {
             // Closed ":name:" -> replace immediately if it's a real shortcode.
             EmojiIndex.Entry e = idx.exact(name);
             hide();
-            if (e != null) commit(ic, token.length(), e);
+            if (e != null) commit(ic, e, false);
             return;
         }
         if (name.equals(shownQuery) && popup != null && popup.isShowing()) return;
@@ -130,7 +150,7 @@ final class Controller {
             hide();
             return;
         }
-        show(name, token.length(), results);
+        show(name, results);
     }
 
     private static boolean eligible(EditorInfo ei) {
@@ -143,22 +163,39 @@ final class Controller {
                 && v != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
     }
 
-    private void commit(InputConnection ic, int tokenLen, EmojiIndex.Entry e) {
+    /**
+     * Replace the ":token" before the cursor with the emoji, plus a space when picked from the
+     * strip (unless one already follows). The token is re-read now, so a stale tap can't delete
+     * the wrong text, and an edit Gboard made in the meantime (e.g. autocorrect) is still replaced.
+     */
+    private boolean commit(InputConnection ic, EmojiIndex.Entry e, boolean space) {
+        boolean done = false;
         ic.beginBatchEdit();
-        ic.finishComposingText();
-        CharSequence before = ic.getTextBeforeCursor(tokenLen, 0);
-        // Re-verify the token is still there so a stale tap can't delete the wrong text.
-        if (before != null && before.length() == tokenLen && before.charAt(0) == ':') {
-            ic.deleteSurroundingText(tokenLen, 0);
-            ic.commitText(e.emoji, 1);
-            EmojiIndex.get().recordUse(e);
+        try {
+            ic.finishComposingText();
+            CharSequence before = ic.getTextBeforeCursor(48, 0);
+            Matcher m = before == null ? null
+                    : TOKEN.matcher(before.toString().toLowerCase(java.util.Locale.ROOT));
+            if (m != null && m.find()) {
+                String text = e.emoji;
+                if (space) {
+                    CharSequence after = ic.getTextAfterCursor(1, 0);
+                    if (after == null || after.length() == 0 || !Character.isWhitespace(after.charAt(0))) text += " ";
+                }
+                ic.deleteSurroundingText(m.group(1).length(), 0);
+                ic.commitText(text, 1);
+                EmojiIndex.get().recordUse(e);
+                done = true;
+            }
+        } finally {
+            ic.endBatchEdit();
         }
-        ic.endBatchEdit();
+        return done;
     }
 
     // ---- UI -------------------------------------------------------------------------------
 
-    private void show(String query, int tokenLen, List<EmojiIndex.Entry> results) {
+    private void show(String query, List<EmojiIndex.Entry> results) {
         View anchor = anchor();
         if (anchor == null || anchor.getWindowToken() == null) return;
         boolean nowDark = (ims.getResources().getConfiguration().uiMode
@@ -169,9 +206,10 @@ final class Controller {
             build();
         }
         row.removeAllViews();
-        for (EmojiIndex.Entry e : results) row.addView(chip(e, tokenLen));
+        for (EmojiIndex.Entry e : results) row.addView(chip(e));
         scroller.scrollTo(0, 0);
         shownQuery = query;
+        enterPick = results.get(0);
         if (popup.isShowing()) place();
         else {
             int[] p = position(anchor);
@@ -202,6 +240,7 @@ final class Controller {
     void hide() {
         main.removeCallbacks(check);
         shownQuery = null;
+        enterPick = null;
         if (popup != null && popup.isShowing()) {
             try { popup.dismiss(); } catch (Throwable ignored) { }
         }
@@ -234,7 +273,7 @@ final class Controller {
         popup.setAnimationStyle(0);
     }
 
-    private View chip(final EmojiIndex.Entry e, final int tokenLen) {
+    private View chip(final EmojiIndex.Entry e) {
         TextView t = new TextView(ims);
         SpannableStringBuilder sb = new SpannableStringBuilder();
         sb.append(e.emoji);
@@ -256,7 +295,7 @@ final class Controller {
         t.setOnClickListener(v -> {
             InputConnection ic = ims.getCurrentInputConnection();
             hide();
-            if (ic != null) commit(ic, tokenLen, e);
+            if (ic != null) commit(ic, e, true);
         });
         return t;
     }

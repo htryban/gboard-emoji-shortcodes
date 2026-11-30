@@ -1,8 +1,12 @@
 package com.trydent.emojishortcodes;
 
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.TextAttribute;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -32,6 +36,10 @@ public class Hook extends XposedModule {
     static volatile Hook instance;
     static String modulePath;
     private static final Map<InputMethodService, Controller> controllers = new WeakHashMap<>();
+    /** InputConnection methods already hooked (per implementing class). */
+    private static final Set<Method> hookedIc = new HashSet<>();
+    /** The Enter key-down was swallowed, so swallow its key-up too. */
+    private static volatile boolean swallowEnterUp;
 
     private String processName;
 
@@ -95,6 +103,83 @@ public class Hook extends XposedModule {
             }
             return ctl;
         }
+    }
+
+    /**
+     * Hook the class of the keyboard's InputConnection (normally the framework's
+     * RemoteInputConnection, in this process only) to catch Enter however Gboard sends it.
+     */
+    static void hookInputConnection(InputConnection ic) {
+        Hook h = instance;
+        if (ic == null || h == null) return;
+        Class<?> c = ic.getClass();
+        h.hookIc(c, "commitText", CharSequence.class, int.class);
+        if (Build.VERSION.SDK_INT >= 33) {
+            h.hookIc(c, "commitText", CharSequence.class, int.class, TextAttribute.class);
+        }
+        h.hookIc(c, "sendKeyEvent", KeyEvent.class);
+        h.hookIc(c, "performEditorAction", int.class);
+    }
+
+    private void hookIc(Class<?> c, final String name, Class<?>... params) {
+        Method m;
+        try {
+            m = c.getMethod(name, params);
+        } catch (NoSuchMethodException e) {
+            return;
+        }
+        // A default interface method just forwards to one hooked here.
+        if (m.getDeclaringClass().isInterface()) return;
+        synchronized (hookedIc) {
+            if (!hookedIc.add(m)) return;
+        }
+        hook(m).setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(chain -> {
+            try {
+                if (isEnter(name, chain)) return true;
+            } catch (Throwable t) {
+                log("enter " + name, t);
+            }
+            return chain.proceed();
+        });
+        log("hooked " + m.getDeclaringClass().getName() + "." + name + "/" + params.length);
+    }
+
+    /** True if this call is an Enter that a showing strip took over. */
+    private static boolean isEnter(String name, XposedInterface.Chain c) {
+        switch (name) {
+            case "commitText":
+                Object text = c.getArg(0);
+                return text instanceof CharSequence && "\n".contentEquals((CharSequence) text)
+                        && enterToStrip("newline");
+            case "performEditorAction":
+                return enterToStrip("action " + c.getArg(0));
+            case "sendKeyEvent":
+                KeyEvent ev = (KeyEvent) c.getArg(0);
+                int code = ev == null ? 0 : ev.getKeyCode();
+                if (code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
+                if (ev.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (ev.getRepeatCount() > 0) return swallowEnterUp;
+                    boolean took = enterToStrip("key");
+                    swallowEnterUp = took;
+                    return took;
+                }
+                if (ev.getAction() == KeyEvent.ACTION_UP && swallowEnterUp) {
+                    swallowEnterUp = false;
+                    return true;
+                }
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private static boolean enterToStrip(String via) {
+        Controller[] all;
+        synchronized (controllers) {
+            all = controllers.values().toArray(new Controller[0]);
+        }
+        for (Controller ctl : all) if (ctl.onEnter(via)) return true;
+        return false;
     }
 
     /** Hook the most-derived declaration of a method so overrides that skip super are still caught. */
