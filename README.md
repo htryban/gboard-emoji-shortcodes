@@ -62,4 +62,20 @@ To refresh the emoji list, download emoji-data's `emoji.json` to `data/` and run
 
 ## License
 
-MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Copyright (C) 2026 Henry Tryban
+
+Gboard Emoji Shortcodes is free software: you can redistribute it and/or modify it under the
+terms of the
+[GNU General Public License, version 3](LICENSE). Anyone who shares this module or a version of it
+must share its full source under the same license. Versions before this license change
+(commit `d639174` and earlier) were released under the MIT License.
+
+`assets/emoji.tsv` is generated from [iamcal/emoji-data](https://github.com/iamcal/emoji-data),
+under the MIT License. `libxposed-api/` is from [libxposed](https://github.com/libxposed/api), under
+Apache 2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### Name
+
+The license covers the code, not the Gboard Emoji Shortcodes name. Use it only to refer to this module or in
+unmodified builds of it. If you publish a modified version, give it a different name and
+application ID so it isn't mistaken for this module.
