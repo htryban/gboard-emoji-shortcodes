@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="Gboard Emoji Shortcodes icon">
+
 # Gboard Emoji Shortcodes
 
 An LSPosed module that adds Slack-style `:emoji:` search to Gboard and Gboard forks such as Gboard Rambler. Type `:sm` and a row of matching emoji (😄 `:smile:`, 😃 `:smiley:`, …) appears just above the keyboard. Tap one, or press Enter to take the first, and it replaces what you typed, followed by a space. Typing a complete shortcode like `:tada:` swaps in 🎉 automatically.
@@ -74,8 +76,8 @@ must share its full source under the same license. Versions before this license 
 under the MIT License. `libxposed-api/` is from [libxposed](https://github.com/libxposed/api), under
 Apache 2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-### Name
+### Name and icon
 
-The license covers the code, not the Gboard Emoji Shortcodes name. Use it only to refer to this module or in
-unmodified builds of it. If you publish a modified version, give it a different name and
+The license covers the code, not the Gboard Emoji Shortcodes name or its icon. Use them only to refer to this module or in
+unmodified builds of it. If you publish a modified version, give it a different name, icon and
 application ID so it isn't mistaken for this module.
